@@ -9,6 +9,21 @@ import { POLICIES, GATES, CASES, crashTrial, summarize, benchmark } from '../src
 
 const root = dirname(fileURLToPath(import.meta.url));
 
+test('a single IPC read may deliver several messages before any promise resumes', async () => {
+  await withCluster(root, 'local', async ({ primary }) => {
+    // Reproduce back-to-back delivery without depending on OS pipe scheduling.
+    const saved = primary.take('localSaved', 1);
+    primary.proc.emit('message', { kind: 'localSaved', seq: 1 });
+    primary.proc.emit('message', { kind: 'ack', seq: 1 });
+    primary.proc.emit('message', { kind: 'replicate', row: { seq: 1 } });
+    await saved;
+    assert.deepEqual(primary.queue.map(m => m.kind), ['ack', 'replicate']);
+    await primary.take('ack', 1);
+    assert.equal((await primary.take('replicate')).row.seq, 1);
+    assert.equal(primary.queue.length, 0);
+  });
+});
+
 test('journal rejects incomplete or discontinuous records', () => {
   const dir = mkdtempSync(join(root, '.acktest-'));
   try {
