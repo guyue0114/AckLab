@@ -1,0 +1,13 @@
+{
+  "name": "acklab",
+  "version": "1.0.0",
+  "description": "A two-process replicated key-value store with deterministic crash injection and an offline trace viewer.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node lab.mjs",
+    "test": "node --test",
+    "demo": "node lab.mjs --demo"
+  }
+}

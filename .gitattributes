@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+docs/index.html linguist-generated=true
+docs/acklab.json linguist-generated=true
