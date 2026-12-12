@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>AckLab · 写入确认实验</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#12263a;--muted:#576b7d;--faint:#e0e7ed;--green:#08786f;--blue:#4063bb;--red:#b33929;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+body{margin:0;background:#f2f6f8;color:var(--ink);font:15px/1.6 "Segoe UI",Arial,"Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:none;background:none;padding:0;display:inline-flex;justify-content:center;align-items:center;gap:7px;line-height:1.4;font-weight:600}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #25afc0;outline-offset:3px}
+button:hover{filter:brightness(.94)}
+.wrap{max-width:1160px;width:91%;margin:0 auto}
+header{background:white;border-bottom:1px solid var(--faint)}
+header .wrap,.row,.brand,.tools,.flex,.legend,.tabs,.pair{display:flex;align-items:center}
+header .wrap,.row{justify-content:space-between;gap:14px}
+header .wrap{min-height:69px}
+.brand{font:bold 23px/1.1 "Segoe UI",Arial,sans-serif;letter-spacing:-.9px;gap:10px}
+.brandname{margin-left:7px;padding-left:17px;border-left:1px solid #d8dfe6;color:#526477;font:500 14px/1.4 "Segoe UI",Arial,"Microsoft YaHei UI",sans-serif;letter-spacing:.02em}
+.tools{gap:21px;font-size:13px}
+.outline{background:white;border:1px solid #d4dde4;min-height:35px;border-radius:8px;padding:6px 13px}
+.icon{width:18px;height:18px;flex-shrink:0;vertical-align:middle}
+.hero{margin:32px 0 23px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.1vw,37px);line-height:1.3;letter-spacing:-.04em;font-weight:700}
+h2{font-size:18px;letter-spacing:-.02em;line-height:1.4}
+h3{font-size:15px}
+.hero p{color:var(--muted);margin-top:9px}
+.stamp{display:flex;align-items:center;gap:7px;color:var(--green);font-size:13px;font-weight:600;white-space:nowrap}
+.stamp:before{content:"";width:7px;height:7px;background:#169287;border-radius:100%;box-shadow:0 0 0 4px #deefe9;margin-right:4px}
+.card{background:white;border:1px solid #dce4e9;border-radius:18px;box-shadow:0 3px 7px #14365005;overflow:hidden}
+.demo{display:grid;grid-template-columns:47% 53%}
+.dark{color:white;background:radial-gradient(ellipse at 50% 51%,#1c3e53 0%,transparent 64%),#10283c;position:relative;padding:25px 28px 23px;display:flex;flex-direction:column;justify-content:space-between}
+.dark:before{content:'';position:absolute;inset:0;background-image:radial-gradient(#8fd3ee26 .8px,transparent 1px);background-size:16px 16px;mask-image:linear-gradient(to bottom,transparent 19%,#000 48%,#000 72%,transparent 98%);pointer-events:none}
+.dark>*{position:relative}
+.dark .row{min-height:35px}
+.flex{gap:9px}
+.small{font-size:13px;color:var(--muted)}
+.mono,code,.value,time{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ordinal{font:13px var(--mono);letter-spacing:1px;color:#a6bfd2}
+.gates{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px 0 3px}
+.gates button{background:#ffffff08;border:1px solid #496071;min-height:42px;border-radius:8px;font-size:14px;line-height:1.28;color:#cfdfeb;padding:7px 5px}
+.gates button:hover{background:#27465b}
+.gates button[aria-pressed=true]{color:#fff0ec;border-color:#ff9a7a;background:#5a3d40}
+.gates button[aria-pressed=true]:before{content:'';display:block;flex:0 0 6px;height:6px;border-radius:50%;background:#ffa482}
+#network{display:block;width:100%;margin:1px auto;max-height:224px;overflow:visible}
+.dark p{font-size:14px;color:#d8e8f4;line-height:1.6;min-height:45px;display:flex;align-items:center;gap:10px;padding-top:15px;border-top:1px solid #ffffff24}
+.dark p .icon{color:#ffa489}
+.right{padding:25px 30px 24px;display:flex;flex-direction:column;gap:16px}
+.tabs{flex-wrap:wrap;background:#edf2f5;padding:3px;border-radius:9px;gap:2px}
+.tabs button{border-radius:7px;padding:7px 13px;font-size:13px;color:var(--muted);font-weight:500}
+.tabs button:hover{background:#e0e8ee}
+.tabs button[aria-pressed=true]{background:white;color:var(--ink);font-weight:650;box-shadow:0 1px 4px #1c324521}
+#command{border:1px solid #e0e8ed;background:#f8fafb;display:flex;align-items:center;gap:10px;border-radius:9px;padding:10px 14px;font-size:14px;flex-wrap:wrap}
+.put{color:var(--green);font-weight:700;letter-spacing:.06em}
+.old{color:#637486;margin-left:auto}
+.to{color:#7c90a1}
+.value{color:#096960;font-weight:700}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+th,td{padding:13px 4px;vertical-align:middle}
+th{font-size:12px;font-weight:500;color:var(--muted);padding-top:0;padding-bottom:8px}
+th:first-child,td:first-child{padding-left:0;width:39%}
+td:last-child,th:last-child{padding-right:0;text-align:right}
+td{border-top:1px solid #e1e8ed}
+td strong{font-size:15px;font-weight:650}
+td small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.4}
+.pair{gap:7px}
+.swatch{width:9px;height:9px;flex-shrink:0;background:var(--green);border-radius:3px;display:inline-block}
+.both .swatch,.both .bar{background:var(--blue)}
+.ack{font-size:13px;display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--green)}
+.ack.no{color:#6b7784;font-weight:500}
+.ack .icon{width:16px;height:16px}
+td code{font-size:16px;font-weight:600}
+.warn{color:var(--red)}.ok{color:var(--green)}
+td .warn{color:var(--red)}
+#takeaway{margin-top:auto;border-radius:10px;font-size:14px;line-height:1.65;padding:13px 15px;background:#eaf6f2;color:#175e57}
+#takeaway.risk{background:#fff2eb;color:#883925}
+#takeaway.ambiguous{background:#eef3fc;color:#324f87}
+details{border-top:1px solid var(--faint)}
+summary{padding:15px 27px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;color:#40586d;font-size:14px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";margin-left:auto;margin-right:4px;border-right:2px solid #688193;border-bottom:2px solid #688193;transform:rotate(45deg);width:7px;height:7px}
+details[open] summary:after{transform:rotate(225deg)}
+details[open] summary{color:var(--green)}
+summary:hover{background:#f8fbfc}
+.trace-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:4px 28px 14px}
+.trace-grid section{min-width:0}
+.trace-grid h3{margin:3px 0 10px}
+.event{border-top:1px solid #e6ecef;font-size:13px;display:flex;gap:14px;padding:6px 0}
+time{display:block;color:var(--muted);text-align:right;flex:0 0 89px}
+.trace-note{padding:0 28px 21px}
+.perf{margin-top:20px}
+.perf-top{padding:24px 28px 0;flex-wrap:wrap}
+.controls{gap:18px;flex-wrap:wrap}
+.controls label{font-size:13px;color:var(--muted)}
+.controls .tabs button{padding:6px 12px}
+.chart{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,30%);gap:32px;align-items:center;padding:23px 28px 25px}
+.plot{display:grid;gap:16px}
+.barline{display:grid;grid-template-columns:110px 1fr 92px;align-items:center;gap:14px;font-size:14px;font-weight:550}
+.track{height:17px;border-radius:5px;background:#eef2f6;overflow:hidden}
+.bar{height:100%;background:var(--green);border-radius:5px;transition:width .3s ease}
+.reading{text-align:right;font:600 16px var(--mono);white-space:nowrap}
+.reading span{font-size:13px;font-weight:400;color:var(--muted)}
+.delta{border-left:1px solid var(--faint);padding-left:28px}
+#extra{font:650 29px/1.35 var(--mono);letter-spacing:-1px}
+#extra span{font-size:.7em}
+#deltaNote{font-size:13px;color:var(--muted)}
+.method{padding:0 28px 25px;font-size:14px;color:#40556a}
+.method p{margin-top:10px;max-width:95ch}
+.method strong{color:var(--ink)}
+footer{padding:17px 0 29px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(max-width:1080px){.wrap{width:94%}.dark,.right{padding:20px}.right{gap:12px}.demo{grid-template-columns:46% 54%}.controls{gap:10px}.gates button{font-size:13px}.tabs button{padding:7px 10px}.barline{grid-template-columns:103px 1fr 85px;gap:10px}}
+@media(max-width:860px){.wrap{max-width:710px;width:92%}.demo{grid-template-columns:minmax(0,1fr)}.hero{margin-top:23px}.hero .row{display:block}.stamp{display:none}.dark,.right{padding:23px}.hero p{font-size:14px}#network{max-height:210px}.chart{grid-template-columns:1fr;gap:21px}.delta{padding:15px 0 0;border:0;border-top:1px solid var(--faint);display:flex;align-items:center;flex-wrap:wrap;gap:5px 15px}.brandname{display:none}.trace-grid{grid-template-columns:1fr}.perf-top,.chart{padding-left:23px;padding-right:23px}}
+@media(max-width:540px){.wrap{width:93%}.brand{font-size:20px;gap:7px}.brand svg{width:30px}.tools{gap:12px;font-size:12px}.outline{padding:6px 9px}.tools .icon{width:15px}.tools #lang .icon{display:none}header .wrap{min-height:57px}.hero{margin:22px 3px 17px}.hero p{font-size:13px}.dark,.right{padding:16px}.right>.row{flex-wrap:wrap;gap:8px}.dark .row{min-height:26px}.gates{gap:5px;margin:12px 0 6px}.gates button{font-size:12px;min-height:39px}.gates button[aria-pressed=true]:before{display:none}h2{font-size:16px}h1{font-size:25px}.tabs button,.controls .tabs button{font-size:12px;padding:6px 8px}.dark p{font-size:13px;min-height:45px}.dark p .icon{display:none}#command{gap:7px;font-size:13px;padding:9px}th{font-size:11px}td,th{padding-left:2px;padding-right:2px}td strong,td code{font-size:13px}.ack{font-size:12px}.ack .icon{display:none}td small{font-size:11px}.pair{gap:5px}#takeaway{font-size:13px}.trace-grid,.trace-note,.method{padding-left:16px;padding-right:16px}summary{padding:14px 16px;font-size:13px}.perf{margin-top:14px}.perf-top{padding:17px 16px 0}.chart{padding:20px 16px}.barline{font-size:12px;grid-template-columns:84px 1fr 76px;gap:6px}.reading{font-size:14px}.reading span{font-size:12px}.track{height:14px}#extra{font-size:23px}.controls{gap:8px}.controls .flex{flex-wrap:wrap}.controls label{font-size:12px}.perf-top .small{font-size:12px}.delta{gap:1px 10px}.event{font-size:12px}time{flex-basis:78px}.trace-grid{gap:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{background:white}.tools,footer{display:none}.wrap{width:100%}.card{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8Z"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/></symbol>
+<symbol id="i-tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-null" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M10 1h4m-2 7v5l3 2m5-11-2 2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14M6 10h3m6 0h3m-12 4h3m6 0h3"/></symbol>
+</defs>
+</svg>
+<header><div class="wrap">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#122d42"/><path d="m7 13 11-6 11 6-11 6Z" fill="#64deca"/><path d="m8 18 10 5 10-5M8 23l10 5 10-5" stroke="#a0f2e1" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>AckLab<span class="brandname" id="brand"></span></div>
+<div class="tools"><button id="lang"></button><button class="outline" id="download"></button></div>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<div class="row"><h1 id="title"></h1><span class="stamp" id="stamp"></span></div>
+<p id="intro"></p>
+</section>
+<article class="card">
+<div class="demo">
+<section class="dark">
+<div class="row"><h2 class="flex" id="stageTitle"></h2><span class="ordinal" id="ordinal"></span></div>
+<div class="gates" id="gates" role="group"></div>
+<svg id="network" viewBox="0 0 486 212" xmlns="http://www.w3.org/2000/svg" role="img">
+<defs>
+<linearGradient id="clientGlass" x2="0" y2="1"><stop stop-color="#305675"/><stop offset="1" stop-color="#122b41"/></linearGradient>
+<linearGradient id="shell" x2="1" y2=".7"><stop stop-color="#5d8097"/><stop offset="1" stop-color="#33546e"/></linearGradient>
+<linearGradient id="serverTop" x2=".8" y2=".8"><stop stop-color="#7294a8"/><stop offset="1" stop-color="#365c74"/></linearGradient>
+<g id="rack">
+<path d="M-40 1 -25 -11H27L40 1v14H-40Z" fill="url(#serverTop)" stroke="#95b4c5" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="-40" width="80" height="22" rx="5" fill="url(#shell)" stroke="#a4c1d0" stroke-width="1.2"/>
+<rect x="-33" y="6" width="37" height="10" rx="3" fill="#16344d"/>
+<path d="M-27 11h16" stroke="#7392a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="19" cy="11" r="2.5" fill="#b2d4e5"/><circle cx="28" cy="11" r="2.8" fill="currentColor"/>
+</g>
+<g id="server">
+<ellipse cx="0" cy="53" rx="50" ry="7" fill="#081c2e" opacity=".5"/>
+<use href="#rack" y="27"/><use href="#rack" y="1"/><use href="#rack" y="-25"/>
+</g>
+<marker id="arr" orient="auto-start-reverse" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"><path d="M0 0 10 5 0 10Z" fill="#64e6ce"/></marker>
+<marker id="wait" orient="auto-start-reverse" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"><path d="M0 0 10 5 0 10Z" fill="#839cad"/></marker>
+</defs>
+<g font-size="14" text-anchor="middle" fill="#b7d5e8" font-weight="500">
+<path d="M103 92H192" fill="none" stroke="#64e6ce" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="147" y="81" fill="#89ecdb" font-family="Consolas,monospace">PUT</text>
+<path id="shipLine" d="M294 78H385" fill="none" stroke-width="2.2"/>
+<text id="shipLabel" x="340" y="67"></text>
+<path id="receiptLine" d="M385 107H294" fill="none" stroke-width="2.2"/>
+<text id="receiptLabel" x="340" y="129"></text>
+<g transform="translate(54 89)" stroke-linejoin="round">
+<ellipse cx="0" cy="45" rx="48" ry="6" fill="#081c2e" opacity=".5"/>
+<rect x="-36" y="-26" width="72" height="53" rx="5" stroke="#c4d9e5" stroke-width="1.7" fill="url(#clientGlass)"/>
+<path d="M-27 -17h54v35h-54z" stroke="#5d849b" fill="#0c2237"/>
+<path d="m-17-7 7 6-7 6M-4 6H9" fill="none" stroke="#76ebd6" stroke-width="3" stroke-linecap="round"/>
+<path d="M-36 27h72l10 11h-92Z" fill="url(#serverTop)" stroke="#a7c3d1" stroke-width="1.3"/>
+<path d="M-46 38h92l-4 4h-84Z" fill="#9ebdcd"/>
+</g>
+<use href="#server" x="243" y="83" color="#ff9773"/>
+<use href="#server" x="432" y="83" color="#76f2d8"/>
+<g transform="translate(275 48)"><circle r="18" fill="#173449"/><circle r="15" fill="#ff9577"/><path d="m-5-5 10 10m-10 0 10-10" fill="none" stroke="#532f2c" stroke-width="3" stroke-linecap="round"/></g>
+<g font-size="16" font-weight="600" fill="white">
+<text x="54" y="163" id="client"></text><text x="243" y="163" id="primary"></text><text x="432" y="163" id="replica"></text>
+</g>
+<text x="54" y="186" fill="#a8c8db" font-family="Consolas,monospace">paid</text>
+<text x="243" y="186" fill="#ffb398" id="down"></text>
+<text x="432" y="186" font-family="Consolas,monospace" id="repValue"></text>
+</g></svg>
+<p id="caption"></p>
+</section>
+<section class="right">
+<div class="row"><h2 id="outcomes" class="flex"></h2><div class="tabs" id="cases" role="group"></div></div>
+<div class="mono" id="command"></div>
+<table><thead><tr><th id="strategy"></th><th id="ack"></th><th id="recovered"></th></tr></thead><tbody id="results"></tbody></table>
+<div id="takeaway" role="status"></div>
+</section></div>
+<details><summary id="traceTitle"></summary><div class="trace-grid" id="traces"></div><p class="trace-note small" id="traceNote"></p></details>
+</article>
+<article class="card perf">
+<div class="row perf-top">
+<div><h2 id="timing" class="flex"></h2><p class="small" id="sampleInfo" style="margin-top:5px"></p></div>
+<div class="flex controls"><div class="flex"><label id="delayTitle"></label><div class="tabs" id="delays" role="group"></div></div><div class="tabs" id="percentiles" role="group"></div></div>
+</div>
+<div class="chart">
+<div class="plot" id="plot"></div>
+<div class="delta" role="status"><div id="extra"></div><div id="deltaNote"></div></div>
+</div>
+<details><summary id="methodsTitle"></summary><div class="method" id="methods"></div></details>
+</article>
+</main>
+<footer class="wrap"><span id="foot"></span><span id="runInfo"></span></footer>
+<script>
+'use strict';
+const data = /*ACKLAB_JSON*/null;
+const $ = id => document.getElementById(id);
+const set = (id, str) => $(id).textContent = str;
+const html = (id, str) => $(id).innerHTML = str;
+const icon = id => '<svg class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#i-'+id+'"/></svg>';
+let en=document.documentElement.lang==='en', scenario='update', gate=1, delay=data.config.delays[0], metric='p50';
+const t = (zh,eng)=>en ? eng : zh;
+const policyName = p => p==='local'? t('本地确认','Local ACK') : t('等待副本','Replica ACK');
+function group(id,label,options,active,update){
+  const el=$(id);
+  el.setAttribute('aria-label',label);
+  el.replaceChildren();
+  options.forEach(([value,name])=>{
+    const button=document.createElement('button');
+    button.textContent=name;
+    button.setAttribute('aria-pressed',String(value===active));
+    button.onclick=()=>{
+      const focused = button===document.activeElement;
+      update(value);
+      if(focused) $(id).children[options.findIndex(o=>o[0]===value)].focus({preventScroll:true});
+    };
+    el.append(button);
+  });
+}
+const title = (id, ico, label)=>html(id,icon(ico)+label);
+const keyLabel = p => '<span class="pair '+p+'"><i class="swatch"></i><strong>'+policyName(p)+'</strong></span>';
+function wire(id,done) {
+  const el=$(id);
+  el.setAttribute('stroke',done?'#64e6ce':'#839cad');
+  el.setAttribute('stroke-dasharray',done?'none':'5 5');
+  el.setAttribute('marker-end',done?'url(#arr)':'url(#wait)');
+}
+function replay(){
+  const runs = data.trials.filter(r=>r.scenario===scenario && r.gate===gate);
+  const r = runs[0], old = r.before.value, fresh = r.exact;
+  const update=scenario==='update';
+  title('stageTitle','bolt',t('选择主节点宕机时点','Stop the primary'));
+  set('ordinal','0'+gate+' / 03');
+  group('gates',t('宕机时点','Crash point'),[
+    [1,t('转发前','Before send')],[2,t('副本落盘后','After replica fsync')],[3,t('全部完成后','After completion')]
+  ],gate,n=>{gate=n;replay()});
+  group('cases',t('订单操作','Operation'),[
+    ['update',t('更新订单','Update')],['insert',t('新增订单','Insert')]
+  ],scenario,s=>{scenario=s;replay()});
+  const captions=[
+    t('主节点已写入 paid，在发给副本之前宕机。','The primary saved paid, then crashed before sending the write to the replica.'),
+    t('副本已写入 paid，主节点还没收到副本回执就宕机了。','The replica saved paid. The primary crashed before the receipt reached it.'),
+    t('副本已写入 paid，客户端也已收到确认，随后主节点宕机。','The replica saved paid and the client received its ACK before the crash.')
+  ];
+  const sent = r.trace.some(x=>x.event==='sent'), forwarded=r.trace.some(x=>x.event==='forwarded');
+  wire('shipLine',sent);
+  wire('receiptLine',forwarded);
+  set('shipLabel', sent?t('已转发','Sent'):t('未转发','Not sent'));
+  set('receiptLabel',forwarded?t('回执到达','Receipt'):t('回执未达','No receipt'));
+  set('client',t('客户端','Client'));
+  set('primary',t('主节点','Primary'));
+  set('replica',t('副本','Replica'));
+  set('down',t('已宕机','Stopped'));
+  set('repValue',r.recovered.value??'∅');
+  $('repValue').setAttribute('fill',fresh?'#83eace':'#ffc1a0');
+  $('network').setAttribute('aria-label',captions[gate-1]+' '+t('副本读数为 ','Replica value ')+(r.recovered.value??t('空','absent')));
+  html('caption',icon('info')+'<span>'+captions[gate-1]+'</span>');
+  title('outcomes','split',t('结果对照','Readback'));
+  html('command','<span class="put">PUT</span><span>'+r.key+'</span><span class="old">'+(old??'∅')+'</span><span class="to">→</span><span class="value">'+r.value+'</span>');
+  set('strategy',t('确认策略','Policy'));
+  set('ack',t('客户端','Client'));
+  set('recovered',t('副本重启后','After restart'));
+  html('results',runs.map(x=>{
+    const when=x.policy==='local'?t('主节点写好即返回','After primary fsync'):t('两端写好才返回','After both fsyncs');
+    const type=x.exact?t('新值','Current'):x.recovered.value===null?t('无记录','Missing'):t('旧值','Stale');
+    const color=x.exact?'ok':x.ack?'warn':'';
+    return '<tr><td>'+keyLabel(x.policy)+'<small>'+when+'</small></td><td><span class="ack '+(x.ack?'':'no')+'">'+icon(x.ack?'tick':'null')+(x.ack?t('收到确认','ACK'):t('未收到确认','No ACK'))+'</span></td><td><code class="'+color+'">'+(x.recovered.value??'∅')+'</code><small class="'+color+'">'+type+'</small></td></tr>';
+  }).join(''));
+  const takeaways = [
+    update?t('本地确认让客户端以为订单已支付，副本却仍是待支付。等待副本的策略在这一步还没有承诺成功。','With a local ACK, the client saw success but the replica still showed pending. Waiting for the replica avoided this premature ACK.'):
+    t('本地确认已返回成功，副本却找不到这笔订单。等待副本的策略在这一步还没有承诺成功。','With a local ACK, the client saw success but the order was missing on the replica. The other policy had yet to acknowledge it.'),
+    t('等待副本时，客户端还没收到确认，但新值已能读到。此时仅凭超时无法判断写入是否成功。','When waiting for the replica, the client had no ACK even though the new value was readable. A timeout alone cannot tell the client whether the write took effect.'),
+    t('两种策略都已确认成功，重启后的副本也都读到了 paid。此时宕机，之前的确认都能兑现。','Both clients received an ACK and both replicas returned paid after restart. At this point the acknowledged write was readable in both runs.')
+  ];
+  set('takeaway',takeaways[gate-1]);
+  $('takeaway').className=['risk','ambiguous',''][gate-1];
+  title('traceTitle','log',t('查看本组的逐步记录','Inspect both event logs'));
+  const eventText={
+    put:t('发起写入','Client issued PUT'),
+    localSaved:t('主节点日志已刷盘','Primary fsync completed'),
+    ack:t('客户端收到成功确认','Client received ACK'),
+    sent:t('向副本转发写入','Write forwarded to replica'),
+    replicaSaved:t('副本日志已刷盘','Replica fsync completed'),
+    forwarded:t('向主节点转交回执','Receipt forwarded to primary'),
+    complete:t('本次复制流程完成','Replication completed'),
+    killed:t('确认主进程已被强制停止','Primary exit observed'),
+    live:t('从运行中的副本读取','Live replica GET'),
+    reopened:t('重启副本并重新读取','GET after replica restart')
+  };
+  html('traces',runs.map(x=>'<section><h3>'+keyLabel(x.policy)+'</h3>'+x.trace.map(e=>{
+    const v=e.event==='live'?x.live:e.event==='reopened'?x.recovered:null;
+    return '<div class="event"><time>'+e.ms.toFixed(3)+' ms</time><span class="'+(e.event==='killed'?'warn':e.event==='ack'?'ok':'')+'">'+eventText[e.event]+(v?' → <code>'+(v.value??'∅')+'</code>':'')+'</span></div>';
+  }).join('')+'</section>').join(''));
+  set('traceNote',t('时间为客户端所在的实验进程观察到的相对时间。最后一行包含启动新副本进程和重放日志的时间。','Times are relative to the request as observed by the driver. The final read includes starting a new replica process and replaying its log.'));
+}
+function timing(){
+  title('timing','clock',t('正常写入的确认延迟','ACK latency without a crash'));
+  set('sampleInfo',t('每种策略各测 '+data.config.count+' 次，从发起写入计时到客户端收到确认。',data.config.count+' writes per policy, timed from PUT to client ACK.'));
+  set('delayTitle',t('转发延迟','Send delay'));
+  group('delays',$('delayTitle').textContent,data.config.delays.map(d=>[d,d+' ms']),delay,v=>{delay=v;timing()});
+  group('percentiles',t('延迟分位数','Latency percentile'),[['p50','P50'],['p95','P95'],['p99','P99']],metric,v=>{metric=v;timing()});
+  const rows=data.latency.filter(r=>r.delayMs===delay);
+  const diff=rows.find(r=>r.policy==='both')[metric] - rows.find(r=>r.policy==='local')[metric];
+  const scale=Math.max(...rows.map(r=>r[metric]),.0001);
+  html('plot',rows.map(r=>'<div class="barline '+r.policy+'">'+keyLabel(r.policy)+'<div class="track"><div class="bar" style="width:'+100*r[metric]/scale+'%"></div></div><div class="reading">'+r[metric].toFixed(2)+' <span>ms</span></div></div>').join(''));
+  html('extra',(diff>=0?'+':'−')+Math.abs(diff).toFixed(2)+' <span>ms</span>');
+  const pct=metric.toUpperCase();
+  set('deltaNote',t('等待副本与本地确认的 '+pct+' 差值','Replica ACK minus local ACK at '+pct));
+}
+function draw(){
+  document.documentElement.lang=en?'en':'zh-CN';
+  document.title=t('AckLab · 写入确认实验','AckLab · Replicated writes');
+  set('brand',t('复制存储实验','Replicated storage lab'));
+  title('lang','globe',t('English','中文'));
+  title('download','down',t('导出数据','Export JSON'));
+  set('title',t('主节点宕机后，刚写的数据还在吗？','Can you read a write after the primary fails?'));
+  set('stamp',t('本机实测 · '+data.trials.length+' 次故障',data.trials.length+' local crash tests'));
+  set('intro',t('用同一笔订单对比两种确认策略。切换宕机时点，看客户端收到的答复与副本保留的值是否一致。','Follow one order through two write policies. Change the crash point to compare the client’s ACK with the value on the restarted replica.'));
+  replay();timing();
+  title('methodsTitle','info',t('实验方法与适用范围','Method and limitations'));
+  const items=[
+    [t('运行环境','Setup'),t('主节点与副本是同一台电脑上的两个 Node.js 进程，各自写独立的日志，每次追加后调用 fsync。实验进程既是客户端，也负责通过 IPC 转发消息。订单数据为合成示例。','Two Node.js processes on one machine each append to a separate log and call fsync on every write. The driver acts as client and relays IPC messages. All order data is synthetic.')],
+    [t('故障注入','Failure model'),t('在预定步骤暂停转发或回执，强制终止主进程。先向副本读取，再重启副本并从日志恢复，重新读取比对。每种组合演示一次，切换选项回放已记录的结果。','The driver pauses the write or its receipt at a chosen boundary and forcibly terminates the primary. It reads the live replica, restarts it, then reads again after log replay. Controls replay one recorded trial per combination.')],
+    [t('计时方法','Timing'),t('每种延迟下按相反顺序各跑一轮，每轮每种策略先预热 '+data.config.warmup+' 次。每次写入 64 字节的值，等复制完成再发下一条。转发延迟是发送前设定的定时器时长，实际等待受系统调度影响。','Two blocks run in reverse policy order, with '+data.config.warmup+' warmups per policy per block. Each write uses a 64-byte value. The next request waits for replication to finish. Send delay is a timer setting, subject to scheduler jitter.')],
+    [t('如何读图','Reading the chart'),t('P50 是中位延迟。P95 和 P99 表示至少 95% 和 99% 的请求在相应时间内完成确认。分位数按最近秩法计算，差值在四舍五入前计算。横条从零开始，以当前组较大值为满刻度。','P50 is the median. P95 and P99 are the thresholds by which at least 95% and 99% of writes were acknowledged. Percentiles use nearest rank. Subtraction precedes rounding. Bars start at zero and scale to the larger value in the selected group.')],
+    [t('结论边界','Scope'),t('副本暂时读不到新值，不代表主节点磁盘上的值永久丢失。实验没有模拟整机断电、网络分区、自动选主或并发写入，也不能用这 12 次定点故障估算生产环境的丢失概率。','A missing value on the replica does not prove permanent loss from the primary’s disk. The experiment excludes power loss, partitions, leader election and concurrent writes. These targeted faults do not measure a production failure rate.')]
+  ];
+  html('methods',items.map(([name,body])=>'<p><strong>'+name+'</strong>　'+body+'</p>').join(''));
+  set('foot',t('离线回放 · 导出文件包含消息时序、节点日志与全部延迟样本。','Offline replay · JSON includes traces, logs and raw latency samples.'));
+  set('runInfo',new Date(data.finished).toLocaleString(en?'en-US':'zh-CN')+' · Node '+data.system.runtime+' · '+data.system.platform+' '+data.system.arch);
+}
+$('lang').onclick=()=>{en=!en;draw()};
+$('download').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='acklab.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+draw();
+</script>
+</body>
+</html>
