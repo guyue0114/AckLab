@@ -15,8 +15,15 @@ class Worker {
     this.proc = fork(new URL('./worker.mjs', import.meta.url), [role, path, policy],
       { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], execArgv: [], windowsHide: true });
     this.proc.on('message', m => {
-      if (this.pending) this.pending.resolve(m);
-      else this.queue.push(m);
+      // A pipe read can dispatch several messages in the same turn. Detach
+      // the waiter synchronously so the next message goes into the FIFO.
+      const waiter = this.pending;
+      if (!waiter) {
+        this.queue.push(m);
+        return;
+      }
+      this.pending = null;
+      waiter.resolve(m);
     });
     this.exited = new Promise(resolve => {
       this.proc.once('exit', (code, signal) => {
@@ -39,18 +46,19 @@ class Worker {
   }
   async take(kind, seq) {
     if (this.error) throw this.error;
+    assert.equal(this.pending, null, 'only one outstanding receive per worker');
     let m = this.queue.shift();
     if (!m) {
-      let timeout;
+      let timeout, waiter;
       try {
         m = await new Promise((resolve, reject) => {
-          assert.equal(this.pending, null);
-          this.pending = { resolve, reject };
+          waiter = { resolve, reject };
+          this.pending = waiter;
           timeout = setTimeout(() => reject(Error(this.role + ' timeout waiting for ' + kind)), 15000);
         });
       } finally {
         clearTimeout(timeout);
-        this.pending = null;
+        if (this.pending === waiter) this.pending = null;
       }
     }
     assert.equal(m.kind, kind, this.role + ' sent ' + m.kind + ', expected ' + kind);
