@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>AckLab · 写入确认实验</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#12263a;--muted:#576b7d;--faint:#e0e7ed;--green:#08786f;--blue:#4063bb;--red:#b33929;--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+body{margin:0;background:#f2f6f8;color:var(--ink);font:15px/1.6 "Segoe UI",Arial,"Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:none;background:none;padding:0;display:inline-flex;justify-content:center;align-items:center;gap:7px;line-height:1.4;font-weight:600}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #25afc0;outline-offset:3px}
+button:hover{filter:brightness(.94)}
+.wrap{max-width:1160px;width:91%;margin:0 auto}
+header{background:white;border-bottom:1px solid var(--faint)}
+header .wrap,.row,.brand,.tools,.flex,.legend,.tabs,.pair{display:flex;align-items:center}
+header .wrap,.row{justify-content:space-between;gap:14px}
+header .wrap{min-height:69px}
+.brand{font:bold 23px/1.1 "Segoe UI",Arial,sans-serif;letter-spacing:-.9px;gap:10px}
+.brandname{margin-left:7px;padding-left:17px;border-left:1px solid #d8dfe6;color:#526477;font:500 14px/1.4 "Segoe UI",Arial,"Microsoft YaHei UI",sans-serif;letter-spacing:.02em}
+.tools{gap:21px;font-size:13px}
+.outline{background:white;border:1px solid #d4dde4;min-height:35px;border-radius:8px;padding:6px 13px}
+.icon{width:18px;height:18px;flex-shrink:0;vertical-align:middle}
+.hero{margin:32px 0 23px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.1vw,37px);line-height:1.3;letter-spacing:-.04em;font-weight:700}
+h2{font-size:18px;letter-spacing:-.02em;line-height:1.4}
+h3{font-size:15px}
+.hero p{color:var(--muted);margin-top:9px}
+.stamp{display:flex;align-items:center;gap:7px;color:var(--green);font-size:13px;font-weight:600;white-space:nowrap}
+.stamp:before{content:"";width:7px;height:7px;background:#169287;border-radius:100%;box-shadow:0 0 0 4px #deefe9;margin-right:4px}
+.card{background:white;border:1px solid #dce4e9;border-radius:18px;box-shadow:0 3px 7px #14365005;overflow:hidden}
+.demo{display:grid;grid-template-columns:47% 53%}
+.dark{color:white;background:radial-gradient(ellipse at 50% 51%,#1c3e53 0%,transparent 64%),#10283c;position:relative;padding:25px 28px 23px;display:flex;flex-direction:column;justify-content:space-between}
+.dark:before{content:'';position:absolute;inset:0;background-image:radial-gradient(#8fd3ee26 .8px,transparent 1px);background-size:16px 16px;mask-image:linear-gradient(to bottom,transparent 19%,#000 48%,#000 72%,transparent 98%);pointer-events:none}
+.dark>*{position:relative}
+.dark .row{min-height:35px}
+.flex{gap:9px}
+.small{font-size:13px;color:var(--muted)}
+.mono,code,.value,time{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ordinal{font:13px var(--mono);letter-spacing:1px;color:#a6bfd2}
+.gates{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:16px 0 3px}
+.gates button{background:#ffffff08;border:1px solid #496071;min-height:42px;border-radius:8px;font-size:14px;line-height:1.28;color:#cfdfeb;padding:7px 5px}
+.gates button:hover{background:#27465b}
+.gates button[aria-pressed=true]{color:#fff0ec;border-color:#ff9a7a;background:#5a3d40}
+.gates button[aria-pressed=true]:before{content:'';display:block;flex:0 0 6px;height:6px;border-radius:50%;background:#ffa482}
+#network{display:block;width:100%;margin:1px auto;max-height:224px;overflow:visible}
+.dark p{font-size:14px;color:#d8e8f4;line-height:1.6;min-height:45px;display:flex;align-items:center;gap:10px;padding-top:15px;border-top:1px solid #ffffff24}
+.dark p .icon{color:#ffa489}
+.right{padding:25px 30px 24px;display:flex;flex-direction:column;gap:16px}
+.tabs{flex-wrap:wrap;background:#edf2f5;padding:3px;border-radius:9px;gap:2px}
+.tabs button{border-radius:7px;padding:7px 13px;font-size:13px;color:var(--muted);font-weight:500}
+.tabs button:hover{background:#e0e8ee}
+.tabs button[aria-pressed=true]{background:white;color:var(--ink);font-weight:650;box-shadow:0 1px 4px #1c324521}
+#command{border:1px solid #e0e8ed;background:#f8fafb;display:flex;align-items:center;gap:10px;border-radius:9px;padding:10px 14px;font-size:14px;flex-wrap:wrap}
+.put{color:var(--green);font-weight:700;letter-spacing:.06em}
+.old{color:#637486;margin-left:auto}
+.to{color:#7c90a1}
+.value{color:#096960;font-weight:700}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+th,td{padding:13px 4px;vertical-align:middle}
+th{font-size:12px;font-weight:500;color:var(--muted);padding-top:0;padding-bottom:8px}
+th:first-child,td:first-child{padding-left:0;width:39%}
+td:last-child,th:last-child{padding-right:0;text-align:right}
+td{border-top:1px solid #e1e8ed}
+td strong{font-size:15px;font-weight:650}
+td small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.4}
+.pair{gap:7px}
+.swatch{width:9px;height:9px;flex-shrink:0;background:var(--green);border-radius:3px;display:inline-block}
+.both .swatch,.both .bar{background:var(--blue)}
+.ack{font-size:13px;display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--green)}
+.ack.no{color:#6b7784;font-weight:500}
+.ack .icon{width:16px;height:16px}
+td code{font-size:16px;font-weight:600}
+.warn{color:var(--red)}.ok{color:var(--green)}
+td .warn{color:var(--red)}
+#takeaway{margin-top:auto;border-radius:10px;font-size:14px;line-height:1.65;padding:13px 15px;background:#eaf6f2;color:#175e57}
+#takeaway.risk{background:#fff2eb;color:#883925}
+#takeaway.ambiguous{background:#eef3fc;color:#324f87}
+details{border-top:1px solid var(--faint)}
+summary{padding:15px 27px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;color:#40586d;font-size:14px;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";margin-left:auto;margin-right:4px;border-right:2px solid #688193;border-bottom:2px solid #688193;transform:rotate(45deg);width:7px;height:7px}
+details[open] summary:after{transform:rotate(225deg)}
+details[open] summary{color:var(--green)}
+summary:hover{background:#f8fbfc}
+.trace-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:4px 28px 14px}
+.trace-grid section{min-width:0}
+.trace-grid h3{margin:3px 0 10px}
+.event{border-top:1px solid #e6ecef;font-size:13px;display:flex;gap:14px;padding:6px 0}
+time{display:block;color:var(--muted);text-align:right;flex:0 0 89px}
+.trace-note{padding:0 28px 21px}
+.perf{margin-top:20px}
+.perf-top{padding:24px 28px 0;flex-wrap:wrap}
+.controls{gap:18px;flex-wrap:wrap}
+.controls label{font-size:13px;color:var(--muted)}
+.controls .tabs button{padding:6px 12px}
+.chart{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,30%);gap:32px;align-items:center;padding:23px 28px 25px}
+.plot{display:grid;gap:16px}
+.barline{display:grid;grid-template-columns:110px 1fr 92px;align-items:center;gap:14px;font-size:14px;font-weight:550}
+.track{height:17px;border-radius:5px;background:#eef2f6;overflow:hidden}
+.bar{height:100%;background:var(--green);border-radius:5px;transition:width .3s ease}
+.reading{text-align:right;font:600 16px var(--mono);white-space:nowrap}
+.reading span{font-size:13px;font-weight:400;color:var(--muted)}
+.delta{border-left:1px solid var(--faint);padding-left:28px}
+#extra{font:650 29px/1.35 var(--mono);letter-spacing:-1px}
+#extra span{font-size:.7em}
+#deltaNote{font-size:13px;color:var(--muted)}
+.method{padding:0 28px 25px;font-size:14px;color:#40556a}
+.method p{margin-top:10px;max-width:95ch}
+.method strong{color:var(--ink)}
+footer{padding:17px 0 29px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(max-width:1080px){.wrap{width:94%}.dark,.right{padding:20px}.right{gap:12px}.demo{grid-template-columns:46% 54%}.controls{gap:10px}.gates button{font-size:13px}.tabs button{padding:7px 10px}.barline{grid-template-columns:103px 1fr 85px;gap:10px}}
+@media(max-width:860px){.wrap{max-width:710px;width:92%}.demo{grid-template-columns:minmax(0,1fr)}.hero{margin-top:23px}.hero .row{display:block}.stamp{display:none}.dark,.right{padding:23px}.hero p{font-size:14px}#network{max-height:210px}.chart{grid-template-columns:1fr;gap:21px}.delta{padding:15px 0 0;border:0;border-top:1px solid var(--faint);display:flex;align-items:center;flex-wrap:wrap;gap:5px 15px}.brandname{display:none}.trace-grid{grid-template-columns:1fr}.perf-top,.chart{padding-left:23px;padding-right:23px}}
+@media(max-width:540px){.wrap{width:93%}.brand{font-size:20px;gap:7px}.brand svg{width:30px}.tools{gap:12px;font-size:12px}.outline{padding:6px 9px}.tools .icon{width:15px}.tools #lang .icon{display:none}header .wrap{min-height:57px}.hero{margin:22px 3px 17px}.hero p{font-size:13px}.dark,.right{padding:16px}.right>.row{flex-wrap:wrap;gap:8px}.dark .row{min-height:26px}.gates{gap:5px;margin:12px 0 6px}.gates button{font-size:12px;min-height:39px}.gates button[aria-pressed=true]:before{display:none}h2{font-size:16px}h1{font-size:25px}.tabs button,.controls .tabs button{font-size:12px;padding:6px 8px}.dark p{font-size:13px;min-height:45px}.dark p .icon{display:none}#command{gap:7px;font-size:13px;padding:9px}th{font-size:11px}td,th{padding-left:2px;padding-right:2px}td strong,td code{font-size:13px}.ack{font-size:12px}.ack .icon{display:none}td small{font-size:11px}.pair{gap:5px}#takeaway{font-size:13px}.trace-grid,.trace-note,.method{padding-left:16px;padding-right:16px}summary{padding:14px 16px;font-size:13px}.perf{margin-top:14px}.perf-top{padding:17px 16px 0}.chart{padding:20px 16px}.barline{font-size:12px;grid-template-columns:84px 1fr 76px;gap:6px}.reading{font-size:14px}.reading span{font-size:12px}.track{height:14px}#extra{font-size:23px}.controls{gap:8px}.controls .flex{flex-wrap:wrap}.controls label{font-size:12px}.perf-top .small{font-size:12px}.delta{gap:1px 10px}.event{font-size:12px}time{flex-basis:78px}.trace-grid{gap:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{background:white}.tools,footer{display:none}.wrap{width:100%}.card{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8Z"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/></symbol>
+<symbol id="i-tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-null" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M10 1h4m-2 7v5l3 2m5-11-2 2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="i-split" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14M6 10h3m6 0h3m-12 4h3m6 0h3"/></symbol>
+</defs>
+</svg>
+<header><div class="wrap">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#122d42"/><path d="m7 13 11-6 11 6-11 6Z" fill="#64deca"/><path d="m8 18 10 5 10-5M8 23l10 5 10-5" stroke="#a0f2e1" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>AckLab<span class="brandname" id="brand"></span></div>
+<div class="tools"><button id="lang"></button><button class="outline" id="download"></button></div>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<div class="row"><h1 id="title"></h1><span class="stamp" id="stamp"></span></div>
+<p id="intro"></p>
+</section>
+<article class="card">
+<div class="demo">
+<section class="dark">
+<div class="row"><h2 class="flex" id="stageTitle"></h2><span class="ordinal" id="ordinal"></span></div>
+<div class="gates" id="gates" role="group"></div>
+<svg id="network" viewBox="0 0 486 212" xmlns="http://www.w3.org/2000/svg" role="img">
+<defs>
+<linearGradient id="clientGlass" x2="0" y2="1"><stop stop-color="#305675"/><stop offset="1" stop-color="#122b41"/></linearGradient>
+<linearGradient id="shell" x2="1" y2=".7"><stop stop-color="#5d8097"/><stop offset="1" stop-color="#33546e"/></linearGradient>
+<linearGradient id="serverTop" x2=".8" y2=".8"><stop stop-color="#7294a8"/><stop offset="1" stop-color="#365c74"/></linearGradient>
+<g id="rack">
+<path d="M-40 1 -25 -11H27L40 1v14H-40Z" fill="url(#serverTop)" stroke="#95b4c5" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="-40" width="80" height="22" rx="5" fill="url(#shell)" stroke="#a4c1d0" stroke-width="1.2"/>
+<rect x="-33" y="6" width="37" height="10" rx="3" fill="#16344d"/>
+<path d="M-27 11h16" stroke="#7392a6" stroke-width="2" stroke-linecap="round"/>
+<circle cx="19" cy="11" r="2.5" fill="#b2d4e5"/><circle cx="28" cy="11" r="2.8" fill="currentColor"/>
+</g>
+<g id="server">
+<ellipse cx="0" cy="53" rx="50" ry="7" fill="#081c2e" opacity=".5"/>
+<use href="#rack" y="27"/><use href="#rack" y="1"/><use href="#rack" y="-25"/>
+</g>
+<marker id="arr" orient="auto-start-reverse" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"><path d="M0 0 10 5 0 10Z" fill="#64e6ce"/></marker>
+<marker id="wait" orient="auto-start-reverse" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5"><path d="M0 0 10 5 0 10Z" fill="#839cad"/></marker>
+</defs>
+<g font-size="14" text-anchor="middle" fill="#b7d5e8" font-weight="500">
+<path d="M103 92H192" fill="none" stroke="#64e6ce" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="147" y="81" fill="#89ecdb" font-family="Consolas,monospace">PUT</text>
+<path id="shipLine" d="M294 78H385" fill="none" stroke-width="2.2"/>
+<text id="shipLabel" x="340" y="67"></text>
+<path id="receiptLine" d="M385 107H294" fill="none" stroke-width="2.2"/>
+<text id="receiptLabel" x="340" y="129"></text>
+<g transform="translate(54 89)" stroke-linejoin="round">
+<ellipse cx="0" cy="45" rx="48" ry="6" fill="#081c2e" opacity=".5"/>
+<rect x="-36" y="-26" width="72" height="53" rx="5" stroke="#c4d9e5" stroke-width="1.7" fill="url(#clientGlass)"/>
+<path d="M-27 -17h54v35h-54z" stroke="#5d849b" fill="#0c2237"/>
+<path d="m-17-7 7 6-7 6M-4 6H9" fill="none" stroke="#76ebd6" stroke-width="3" stroke-linecap="round"/>
+<path d="M-36 27h72l10 11h-92Z" fill="url(#serverTop)" stroke="#a7c3d1" stroke-width="1.3"/>
+<path d="M-46 38h92l-4 4h-84Z" fill="#9ebdcd"/>
+</g>
+<use href="#server" x="243" y="83" color="#ff9773"/>
+<use href="#server" x="432" y="83" color="#76f2d8"/>
+<g transform="translate(275 48)"><circle r="18" fill="#173449"/><circle r="15" fill="#ff9577"/><path d="m-5-5 10 10m-10 0 10-10" fill="none" stroke="#532f2c" stroke-width="3" stroke-linecap="round"/></g>
+<g font-size="16" font-weight="600" fill="white">
+<text x="54" y="163" id="client"></text><text x="243" y="163" id="primary"></text><text x="432" y="163" id="replica"></text>
+</g>
+<text x="54" y="186" fill="#a8c8db" font-family="Consolas,monospace">paid</text>
+<text x="243" y="186" fill="#ffb398" id="down"></text>
+<text x="432" y="186" font-family="Consolas,monospace" id="repValue"></text>
+</g></svg>
+<p id="caption"></p>
+</section>
+<section class="right">
+<div class="row"><h2 id="outcomes" class="flex"></h2><div class="tabs" id="cases" role="group"></div></div>
+<div class="mono" id="command"></div>
+<table><thead><tr><th id="strategy"></th><th id="ack"></th><th id="recovered"></th></tr></thead><tbody id="results"></tbody></table>
+<div id="takeaway" role="status"></div>
+</section></div>
+<details><summary id="traceTitle"></summary><div class="trace-grid" id="traces"></div><p class="trace-note small" id="traceNote"></p></details>
+</article>
+<article class="card perf">
+<div class="row perf-top">
+<div><h2 id="timing" class="flex"></h2><p class="small" id="sampleInfo" style="margin-top:5px"></p></div>
+<div class="flex controls"><div class="flex"><label id="delayTitle"></label><div class="tabs" id="delays" role="group"></div></div><div class="tabs" id="percentiles" role="group"></div></div>
+</div>
+<div class="chart">
+<div class="plot" id="plot"></div>
+<div class="delta" role="status"><div id="extra"></div><div id="deltaNote"></div></div>
+</div>
+<details><summary id="methodsTitle"></summary><div class="method" id="methods"></div></details>
+</article>
+</main>
+<footer class="wrap"><span id="foot"></span><span id="runInfo"></span></footer>
+<script>
+'use strict';
+const data = {"schema":1,"started":"2026-12-12T00:19:35.044Z","finished":"2026-12-12T00:19:48.950Z","system":{"runtime":"v24.22.3","platform":"win32","arch":"x64","transport":"node-ipc"},"config":{"count":100,"delays":[0,5,20],"warmup":5,"blocks":2,"valueBytes":64,"concurrency":1},"trials":[{"scenario":"update","policy":"local","gate":1,"key":"order/042","value":"paid","seq":2,"before":{"seq":1,"value":"pending"},"ack":true,"ackMs":3.667599999999993,"live":{"seq":1,"value":"pending"},"recovered":{"seq":1,"value":"pending"},"exact":false,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0006999999999948159},{"event":"localSaved","ms":3.574299999999994},{"event":"ack","ms":3.667599999999993},{"event":"killed","ms":7.802500000000009},{"event":"live","ms":8.063200000000009},{"event":"reopened","ms":62.0813}],"logs":{"primary":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}],"replica":[{"key":"order/042","value":"pending","seq":1}]}},{"scenario":"update","policy":"both","gate":1,"key":"order/042","value":"paid","seq":2,"before":{"seq":1,"value":"pending"},"ack":false,"ackMs":null,"live":{"seq":1,"value":"pending"},"recovered":{"seq":1,"value":"pending"},"exact":false,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.00030000000000995897},{"event":"localSaved","ms":3.7448000000000263},{"event":"killed","ms":8.28200000000001},{"event":"live","ms":8.715700000000027},{"event":"reopened","ms":65.3911}],"logs":{"primary":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}],"replica":[{"key":"order/042","value":"pending","seq":1}]}},{"scenario":"update","policy":"local","gate":2,"key":"order/042","value":"paid","seq":2,"before":{"seq":1,"value":"pending"},"ack":true,"ackMs":3.6557999999999993,"live":{"seq":2,"value":"paid"},"recovered":{"seq":2,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.00029999999998153726},{"event":"localSaved","ms":3.604600000000005},{"event":"ack","ms":3.6557999999999993},{"event":"sent","ms":3.721900000000005},{"event":"replicaSaved","ms":6.764399999999966},{"event":"killed","ms":11.100900000000024},{"event":"live","ms":11.382900000000006},{"event":"reopened","ms":64.89300000000003}],"logs":{"primary":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}],"replica":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}]}},{"scenario":"update","policy":"both","gate":2,"key":"order/042","value":"paid","seq":2,"before":{"seq":1,"value":"pending"},"ack":false,"ackMs":null,"live":{"seq":2,"value":"paid"},"recovered":{"seq":2,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0004000000000132786},{"event":"localSaved","ms":3.497799999999984},{"event":"sent","ms":3.557199999999966},{"event":"replicaSaved","ms":6.179700000000025},{"event":"killed","ms":10.114299999999957},{"event":"live","ms":10.32929999999999},{"event":"reopened","ms":68.149}],"logs":{"primary":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}],"replica":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}]}},{"scenario":"update","policy":"local","gate":3,"key":"order/042","value":"paid","seq":2,"before":{"seq":1,"value":"pending"},"ack":true,"ackMs":3.5738999999999805,"live":{"seq":2,"value":"paid"},"recovered":{"seq":2,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0004999999999881766},{"event":"localSaved","ms":3.538099999999986},{"event":"ack","ms":3.5738999999999805},{"event":"sent","ms":3.6240000000000236},{"event":"replicaSaved","ms":6.358100000000036},{"event":"forwarded","ms":6.382499999999936},{"event":"complete","ms":6.550399999999968},{"event":"killed","ms":10.630899999999997},{"event":"live","ms":10.888500000000022},{"event":"reopened","ms":63.82050000000004}],"logs":{"primary":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}],"replica":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}]}},{"scenario":"update","policy":"both","gate":3,"key":"order/042","value":"paid","seq":2,"before":{"seq":1,"value":"pending"},"ack":true,"ackMs":6.468800000000101,"live":{"seq":2,"value":"paid"},"recovered":{"seq":2,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0009000000000014552},{"event":"localSaved","ms":3.350500000000011},{"event":"sent","ms":3.3973000000000866},{"event":"replicaSaved","ms":6.260200000000054},{"event":"forwarded","ms":6.279800000000023},{"event":"ack","ms":6.468800000000101},{"event":"complete","ms":6.491900000000101},{"event":"killed","ms":10.346799999999917},{"event":"live","ms":10.563499999999976},{"event":"reopened","ms":66.88609999999994}],"logs":{"primary":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}],"replica":[{"key":"order/042","value":"pending","seq":1},{"key":"order/042","value":"paid","seq":2}]}},{"scenario":"insert","policy":"local","gate":1,"key":"order/042","value":"paid","seq":1,"before":{"seq":0,"value":null},"ack":true,"ackMs":3.934600000000046,"live":{"seq":0,"value":null},"recovered":{"seq":0,"value":null},"exact":false,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0003000000000383807},{"event":"localSaved","ms":3.9084000000000287},{"event":"ack","ms":3.934600000000046},{"event":"killed","ms":7.815800000000081},{"event":"live","ms":8.036500000000046},{"event":"reopened","ms":61.259700000000066}],"logs":{"primary":[{"key":"order/042","value":"paid","seq":1}],"replica":[]}},{"scenario":"insert","policy":"both","gate":1,"key":"order/042","value":"paid","seq":1,"before":{"seq":0,"value":null},"ack":false,"ackMs":null,"live":{"seq":0,"value":null},"recovered":{"seq":0,"value":null},"exact":false,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.00029999999992469384},{"event":"localSaved","ms":4.379000000000133},{"event":"killed","ms":8.658699999999953},{"event":"live","ms":8.968800000000101},{"event":"reopened","ms":63.81269999999995}],"logs":{"primary":[{"key":"order/042","value":"paid","seq":1}],"replica":[]}},{"scenario":"insert","policy":"local","gate":2,"key":"order/042","value":"paid","seq":1,"before":{"seq":0,"value":null},"ack":true,"ackMs":3.128400000000056,"live":{"seq":1,"value":"paid"},"recovered":{"seq":1,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0001999999999497959},{"event":"localSaved","ms":3.1012000000000626},{"event":"ack","ms":3.128400000000056},{"event":"sent","ms":3.1731999999999516},{"event":"replicaSaved","ms":6.812599999999975},{"event":"killed","ms":10.704000000000178},{"event":"live","ms":10.98090000000002},{"event":"reopened","ms":64.98950000000013}],"logs":{"primary":[{"key":"order/042","value":"paid","seq":1}],"replica":[{"key":"order/042","value":"paid","seq":1}]}},{"scenario":"insert","policy":"both","gate":2,"key":"order/042","value":"paid","seq":1,"before":{"seq":0,"value":null},"ack":false,"ackMs":null,"live":{"seq":1,"value":"paid"},"recovered":{"seq":1,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0003000000001520675},{"event":"localSaved","ms":3.8549000000000433},{"event":"sent","ms":3.9189000000001215},{"event":"replicaSaved","ms":7.291600000000017},{"event":"killed","ms":11.065699999999879},{"event":"live","ms":11.27949999999987},{"event":"reopened","ms":63.2183}],"logs":{"primary":[{"key":"order/042","value":"paid","seq":1}],"replica":[{"key":"order/042","value":"paid","seq":1}]}},{"scenario":"insert","policy":"local","gate":3,"key":"order/042","value":"paid","seq":1,"before":{"seq":0,"value":null},"ack":true,"ackMs":3.3975000000000364,"live":{"seq":1,"value":"paid"},"recovered":{"seq":1,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.00029999999992469384},{"event":"localSaved","ms":3.3642999999999574},{"event":"ack","ms":3.3975000000000364},{"event":"sent","ms":3.4495999999999185},{"event":"replicaSaved","ms":7.210500000000138},{"event":"forwarded","ms":7.242600000000039},{"event":"complete","ms":7.440299999999979},{"event":"killed","ms":12.889900000000125},{"event":"live","ms":13.17450000000008},{"event":"reopened","ms":75.41020000000003}],"logs":{"primary":[{"key":"order/042","value":"paid","seq":1}],"replica":[{"key":"order/042","value":"paid","seq":1}]}},{"scenario":"insert","policy":"both","gate":3,"key":"order/042","value":"paid","seq":1,"before":{"seq":0,"value":null},"ack":true,"ackMs":8.209699999999884,"live":{"seq":1,"value":"paid"},"recovered":{"seq":1,"value":"paid"},"exact":true,"exit":{"code":null,"signal":"SIGKILL"},"trace":[{"event":"put","ms":0.0003999999998995918},{"event":"localSaved","ms":3.4583999999999833},{"event":"sent","ms":3.570899999999938},{"event":"replicaSaved","ms":7.8344999999999345},{"event":"forwarded","ms":7.866599999999835},{"event":"ack","ms":8.209699999999884},{"event":"complete","ms":8.25799999999981},{"event":"killed","ms":14.133499999999913},{"event":"live","ms":14.537000000000035},{"event":"reopened","ms":73.69089999999983}],"logs":{"primary":[{"key":"order/042","value":"paid","seq":1}],"replica":[{"key":"order/042","value":"paid","seq":1}]}}],"latency":[{"delayMs":0,"policy":"local","samples":[3.5418999999999414,2.188799999999901,1.2378000000001066,1.3134000000000015,1.3076999999998407,1.6739999999999782,1.2298000000000684,1.3742000000002008,1.2786000000000968,1.3873000000000957,1.3131999999998243,1.3619999999998527,1.2843000000000302,1.258199999999988,1.2650999999998476,1.2769000000000688,1.2925000000000182,1.2830000000001291,1.383299999999963,1.2589000000000397,1.7756000000001677,1.2790999999999713,1.3905999999999494,1.2487999999998465,1.1823000000001684,1.2950000000000728,1.366800000000012,1.307700000000068,1.3854999999998654,1.2331000000001495,1.2282000000000153,1.5500999999999294,1.28449999999998,1.225800000000163,1.2657000000001517,1.302900000000136,1.3711000000000695,1.3003999999998541,1.3003000000001066,1.3636999999998807,1.814200000000028,2.273100000000113,1.5445999999999458,1.23700000000008,1.3491999999998825,1.3658000000000357,1.3986999999999625,1.2976999999998498,1.2992000000001553,1.423799999999801,1.3800000000001091,1.2498999999997977,1.3383999999996377,1.4636999999997897,1.1898000000001048,1.297900000000027,1.329200000000128,1.2952000000000226,1.2395999999998821,1.4791000000000167,1.4838999999997213,1.3890000000001237,1.2692999999999302,1.2977999999998246,1.379699999999957,1.597099999999955,1.4803000000001703,1.3101000000001477,1.4277999999999338,1.3128999999998996,1.372400000000198,1.3346000000001368,1.3314000000000306,1.4418000000000575,1.3844999999996617,1.3335000000001855,1.1734999999998763,1.711399999999685,1.3179999999997563,1.591200000000299,1.3377000000000407,1.5291999999999462,1.3386000000000422,1.2822999999998501,1.3164999999999054,1.6758000000004358,1.315900000000056,1.2597000000000662,1.3359999999997854,1.3011999999998807,1.2836999999999534,1.362999999999829,1.4238000000000284,1.4041999999999462,1.2366000000001804,1.4189000000001215,1.29950000000008,1.8407999999999447,1.3344999999999345,1.2390999999997803],"n":100,"p50":1.329200000000128,"p95":1.7756000000001677,"p99":2.273100000000113},{"delayMs":0,"policy":"both","samples":[7.890799999999899,4.956300000000283,5.039899999999761,4.677300000000287,3.213600000000042,3.407000000000153,4.016799999999876,2.6523000000001957,2.945600000000013,2.6937000000002627,3.1096999999999753,3.292000000000371,3.8278000000000247,2.819600000000264,2.778099999999995,2.6857999999997446,2.7145000000000437,2.8870999999999185,3.097400000000107,3.0797999999999774,2.7192999999997483,3.673700000000281,2.661200000000008,2.7249000000001615,2.675199999999677,2.7445999999999913,2.91170000000011,2.633400000000165,2.745300000000043,2.847400000000107,2.794800000000123,3.0778000000000247,2.6680999999998676,2.760200000000168,2.662499999999909,2.84270000000015,2.676800000000185,2.8321999999998297,2.8643999999999323,2.658900000000358,2.7137000000002445,2.8634000000001834,3.0536999999999352,2.6766999999999825,3.1108000000003813,2.8324000000002343,2.6147000000000844,2.8175999999998567,2.693200000000161,2.8209999999999127,2.862699999999677,2.7602999999999156,2.7464999999997417,2.8408999999996922,2.9825999999998203,2.7825000000002547,3.0327000000002045,2.5760999999997694,2.826000000000022,2.798899999999776,2.662000000000262,2.833900000000085,2.7210000000000036,2.7647000000001754,2.6977999999999156,2.7602999999999156,2.7251000000001113,2.787199999999757,2.8881999999998698,2.8274999999998727,2.8209999999999127,2.8218000000001666,2.7136999999997897,2.6430999999997766,2.8690999999998894,2.7391999999999825,2.7454999999999927,2.943699999999808,3.9382000000000517,3.5340000000001055,3.21770000000015,2.960700000000088,3.5369000000000597,2.958900000000085,3.414900000000216,2.887800000000425,2.7278000000001157,2.669800000000123,2.8127999999996973,2.7962000000002263,4.240099999999984,2.9454000000000633,2.7530000000001564,2.811700000000201,2.7559000000001106,2.741700000000037,2.7564000000002125,2.765200000000277,2.825800000000072,2.793499999999767],"n":100,"p50":2.8175999999998567,"p95":4.016799999999876,"p99":5.039899999999761},{"delayMs":5,"policy":"local","samples":[3.0567000000000917,2.3791000000001077,1.5244000000002416,2.4142000000001644,2.560699999999997,2.5174000000001797,2.5181000000002314,1.6496000000001914,2.2638999999999214,2.594100000000253,1.3658000000000357,1.3086999999995896,2.2682999999997264,3.1020999999996093,2.29549999999972,2.6858000000001994,2.389799999999923,2.5953999999996995,1.3810000000003129,2.2435999999997875,1.570600000000013,1.7291000000000167,1.3371999999999389,2.4056000000000495,1.451100000000224,1.3371999999999389,2.3704999999999927,1.3899999999998727,2.210099999999784,1.3595000000000255,1.2712000000001353,1.6466999999997824,2.5918000000001484,2.3587000000002263,1.4709000000002561,2.471100000000206,2.4380999999998494,2.4447000000000116,2.186700000000201,2.117599999999584,2.371599999999944,1.3170999999997548,2.1362999999996646,2.2753999999999905,1.5295999999998457,1.2932000000000698,1.412499999999909,1.3442000000000007,1.3442000000000007,2.461500000000342,2.3773999999993976,2.1869000000006054,2.500199999999495,2.2993999999998778,2.5354999999999563,2.5379000000002634,2.469699999999648,1.434400000000096,2.481499999999869,1.6213999999999942,1.4124000000001615,2.1874000000007072,1.2687999999998283,2.426400000000285,2.2434999999995853,1.7071999999998297,2.298899999999776,2.230000000000473,2.3281999999999243,2.3814000000002125,2.5914999999995416,2.2336000000004788,2.607100000000173,2.1835000000000946,2.3734999999996944,2.358299999999872,2.480500000000575,2.584100000000035,2.338600000000042,2.3924999999999272,2.084899999999834,2.365799999999581,2.634900000000016,2.344100000000253,1.4747999999999593,2.1129000000000815,2.443699999999808,1.7829000000001543,1.3166000000001077,2.0681000000004133,2.259999999999309,2.2768999999998414,2.4387000000006083,2.358900000000176,2.506800000000112,1.857199999999466,1.5397000000002663,2.4431000000004133,2.326799999999821,2.4290000000000873],"n":100,"p50":2.2768999999998414,"p95":2.5953999999996995,"p99":3.0567000000000917},{"delayMs":5,"policy":"both","samples":[21.778400000000147,9.58600000000024,22.07420000000002,14.576300000000174,14.904199999999946,10.092099999999846,21.942299999999705,15.712199999999939,15.113399999999729,12.749299999999948,12.67049999999972,15.479600000000119,14.817000000000007,16.033400000000256,36.24929999999995,13.94459999999981,15.985399999999572,20.07510000000002,15.412199999999757,14.717099999999846,15.297799999999825,8.802599999999984,12.193500000000313,16.222099999999955,14.444400000000314,17.131800000000112,14.458599999999933,20.66519999999946,14.498900000000503,16.40859999999975,14.206999999999425,21.66650000000027,25.06970000000001,13.431800000000294,10.571400000000722,14.60490000000027,9.862499999999272,22.497699999999895,14.586099999999533,21.082400000000234,15.01379999999972,15.178799999999683,8.72609999999986,12.609300000000076,16.000500000000102,13.627199999999903,15.528000000000247,15.701200000000426,21.998499999999694,15.410300000000461,14.356399999999667,23.7509,12.375699999999597,16.178399999999783,13.793300000000272,21.743499999999585,14.354299999999967,15.878299999999399,14.716699999999946,21.532599999999547,14.016500000000633,16.63549999999941,14.780800000000454,15.591800000000148,12.69630000000052,23.901700000000346,13.215900000000147,21.226799999999457,23.245699999999488,16.953300000000127,29.672999999999774,12.63000000000011,16.114700000000084,13.421500000000378,21.749299999999494,15.330200000000332,15.91399999999976,30.670200000000477,18.306400000000394,16.776100000000042,14.273000000000138,21.896499999999833,14.701799999999821,15.57549999999992,14.475300000000061,21.295100000000275,14.895599999999831,15.67830000000049,15.788800000000265,15.84229999999934,15.58599999999933,20.766899999999623,12.426400000000285,22.145400000000336,14.047599999999875,16.067399999999907,21.58269999999993,15.18119999999999,14.47570000000087,15.92240000000038],"n":100,"p50":15.479600000000119,"p95":23.7509,"p99":30.670200000000477},{"delayMs":20,"policy":"local","samples":[3.9347999999999956,2.6225000000004,1.654000000000451,1.6776999999992768,3.334899999999834,2.4796000000005733,1.4164999999993597,2.5276999999996406,2.293999999999869,2.5083999999997104,2.881199999999808,2.3680999999996857,2.2310000000006767,2.4299000000000888,2.51050000000032,1.5756000000001222,2.695799999999508,1.6710999999995693,2.337199999999939,1.5757999999996173,2.8307999999997264,1.7466999999996915,2.208099999999831,1.2414000000007945,1.3320999999996275,2.521600000000035,2.8795000000000073,2.3108000000001994,2.0864000000001397,2.870600000000195,3.167699999999968,2.434900000000198,2.4259000000001834,2.563799999999901,2.9391999999998006,2.751900000000205,2.659099999999853,2.636199999999917,2.4575999999997293,2.144800000000032,2.3651999999992768,2.4607999999998356,1.676300000000083,2.4081999999998516,2.4284999999999854,2.3895000000002256,2.4742000000005646,2.4997999999995955,3.06079999999929,3.3328999999994267,2.5736000000015338,2.0643999999992957,2.175100000000384,2.4329999999990832,1.659299999999348,1.198500000000422,1.3795000000009168,2.373199999999997,2.52429999999913,1.730199999999968,2.3228999999992084,2.227100000000064,2.285299999999552,2.1436000000012427,2.257499999999709,2.1859000000004016,2.4364000000005035,1.571700000000419,2.502700000000914,2.1934999999994034,2.7245999999995547,2.5949000000000524,2.2088999999996304,2.482299999999668,1.3637999999991735,2.3320999999996275,2.712599999998929,1.6618999999991502,2.3034999999999854,2.3571999999985565,2.43080000000009,2.365300000001298,2.73949999999968,2.5305000000007567,2.282999999999447,2.3848999999991065,2.395599999999831,2.694899999998597,2.4400000000005093,2.1085999999995693,2.7260999999998603,2.3247000000010303,2.334899999999834,2.589400000000751,2.4214000000010856,2.1106999999992695,2.832699999999022,2.5987000000004628,2.78440000000046,2.619699999999284],"n":100,"p50":2.4081999999998516,"p95":2.9391999999998006,"p99":3.334899999999834},{"delayMs":20,"policy":"both","samples":[28.48070000000007,35.29119999999966,31.638100000000122,36.21890000000167,38.35239999999976,26.82680000000073,37.08460000000014,29.76759999999922,30.985899999999674,38.9395999999997,29.648600000000442,30.670500000000175,30.09809999999925,33.08090000000084,39.268599999999424,37.11750000000029,29.83510000000024,29.40430000000015,31.47490000000107,31.261000000000422,46.89840000000004,29.84019999999873,36.21169999999984,24.829900000000634,29.827500000001237,30.968900000001668,42.79349999999977,28.91189999999915,24.61579999999958,48.68739999999889,36.28319999999985,30.3158999999996,27.226000000000568,33.83859999999913,29.460699999999633,30.329200000000128,42.29789999999957,34.660499999999956,31.4445999999989,30.654099999999744,35.975000000000364,35.16109999999935,29.40560000000005,37.14060000000063,29.91990000000078,38.92710000000079,28.519500000000335,36.615099999999074,27.87830000000031,36.68109999999979,26.721600000000763,38.86440000000039,26.79160000000047,33.283400000000256,33.702400000000125,30.128099999999904,36.85909999999967,30.521600000000035,35.90340000000106,30.871299999998882,35.9950000000008,38.36210000000028,27.629899999999907,38.49749999999949,32.23940000000039,27.718800000000556,35.64810000000034,30.496299999998882,36.46759999999995,29.74200000000019,35.72479999999996,39.40380000000005,27.512699999999313,29.858000000000175,26.34389999999985,41.574899999999616,34.72829999999885,32.3099000000002,29.845800000000963,29.935600000000704,41.157100000000355,38.061499999999796,28.21939999999995,31.61069999999927,37.20509999999922,29.17740000000049,36.332800000000134,30.54069999999956,35.31760000000031,31.8645000000015,34.82480000000032,34.056800000000294,34.674300000000585,29.84230000000025,28.259799999999814,26.00959999999941,30.893999999998414,28.548099999999977,26.555500000000393,29.928799999999683],"n":100,"p50":31.4445999999989,"p95":41.157100000000355,"p99":46.89840000000004}]};
+const $ = id => document.getElementById(id);
+const set = (id, str) => $(id).textContent = str;
+const html = (id, str) => $(id).innerHTML = str;
+const icon = id => '<svg class="icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#i-'+id+'"/></svg>';
+let en=document.documentElement.lang==='en', scenario='update', gate=1, delay=data.config.delays[0], metric='p50';
+const t = (zh,eng)=>en ? eng : zh;
+const policyName = p => p==='local'? t('本地确认','Local ACK') : t('等待副本','Replica ACK');
+function group(id,label,options,active,update){
+  const el=$(id);
+  el.setAttribute('aria-label',label);
+  el.replaceChildren();
+  options.forEach(([value,name])=>{
+    const button=document.createElement('button');
+    button.textContent=name;
+    button.setAttribute('aria-pressed',String(value===active));
+    button.onclick=()=>{
+      const focused = button===document.activeElement;
+      update(value);
+      if(focused) $(id).children[options.findIndex(o=>o[0]===value)].focus({preventScroll:true});
+    };
+    el.append(button);
+  });
+}
+const title = (id, ico, label)=>html(id,icon(ico)+label);
+const keyLabel = p => '<span class="pair '+p+'"><i class="swatch"></i><strong>'+policyName(p)+'</strong></span>';
+function wire(id,done) {
+  const el=$(id);
+  el.setAttribute('stroke',done?'#64e6ce':'#839cad');
+  el.setAttribute('stroke-dasharray',done?'none':'5 5');
+  el.setAttribute('marker-end',done?'url(#arr)':'url(#wait)');
+}
+function replay(){
+  const runs = data.trials.filter(r=>r.scenario===scenario && r.gate===gate);
+  const r = runs[0], old = r.before.value, fresh = r.exact;
+  const update=scenario==='update';
+  title('stageTitle','bolt',t('选择主节点宕机时点','Stop the primary'));
+  set('ordinal','0'+gate+' / 03');
+  group('gates',t('宕机时点','Crash point'),[
+    [1,t('转发前','Before send')],[2,t('副本落盘后','After replica fsync')],[3,t('全部完成后','After completion')]
+  ],gate,n=>{gate=n;replay()});
+  group('cases',t('订单操作','Operation'),[
+    ['update',t('更新订单','Update')],['insert',t('新增订单','Insert')]
+  ],scenario,s=>{scenario=s;replay()});
+  const captions=[
+    t('主节点已写入 paid，在发给副本之前宕机。','The primary saved paid, then crashed before sending the write to the replica.'),
+    t('副本已写入 paid，主节点还没收到副本回执就宕机了。','The replica saved paid. The primary crashed before the receipt reached it.'),
+    t('副本已写入 paid，客户端也已收到确认，随后主节点宕机。','The replica saved paid and the client received its ACK before the crash.')
+  ];
+  const sent = r.trace.some(x=>x.event==='sent'), forwarded=r.trace.some(x=>x.event==='forwarded');
+  wire('shipLine',sent);
+  wire('receiptLine',forwarded);
+  set('shipLabel', sent?t('已转发','Sent'):t('未转发','Not sent'));
+  set('receiptLabel',forwarded?t('回执到达','Receipt'):t('回执未达','No receipt'));
+  set('client',t('客户端','Client'));
+  set('primary',t('主节点','Primary'));
+  set('replica',t('副本','Replica'));
+  set('down',t('已宕机','Stopped'));
+  set('repValue',r.recovered.value??'∅');
+  $('repValue').setAttribute('fill',fresh?'#83eace':'#ffc1a0');
+  $('network').setAttribute('aria-label',captions[gate-1]+' '+t('副本读数为 ','Replica value ')+(r.recovered.value??t('空','absent')));
+  html('caption',icon('info')+'<span>'+captions[gate-1]+'</span>');
+  title('outcomes','split',t('结果对照','Readback'));
+  html('command','<span class="put">PUT</span><span>'+r.key+'</span><span class="old">'+(old??'∅')+'</span><span class="to">→</span><span class="value">'+r.value+'</span>');
+  set('strategy',t('确认策略','Policy'));
+  set('ack',t('客户端','Client'));
+  set('recovered',t('副本重启后','After restart'));
+  html('results',runs.map(x=>{
+    const when=x.policy==='local'?t('主节点写好即返回','After primary fsync'):t('两端写好才返回','After both fsyncs');
+    const type=x.exact?t('新值','Current'):x.recovered.value===null?t('无记录','Missing'):t('旧值','Stale');
+    const color=x.exact?'ok':x.ack?'warn':'';
+    return '<tr><td>'+keyLabel(x.policy)+'<small>'+when+'</small></td><td><span class="ack '+(x.ack?'':'no')+'">'+icon(x.ack?'tick':'null')+(x.ack?t('收到确认','ACK'):t('未收到确认','No ACK'))+'</span></td><td><code class="'+color+'">'+(x.recovered.value??'∅')+'</code><small class="'+color+'">'+type+'</small></td></tr>';
+  }).join(''));
+  const takeaways = [
+    update?t('本地确认让客户端以为订单已支付，副本却仍是待支付。等待副本的策略在这一步还没有承诺成功。','With a local ACK, the client saw success but the replica still showed pending. Waiting for the replica avoided this premature ACK.'):
+    t('本地确认已返回成功，副本却找不到这笔订单。等待副本的策略在这一步还没有承诺成功。','With a local ACK, the client saw success but the order was missing on the replica. The other policy had yet to acknowledge it.'),
+    t('等待副本时，客户端还没收到确认，但新值已能读到。此时仅凭超时无法判断写入是否成功。','When waiting for the replica, the client had no ACK even though the new value was readable. A timeout alone cannot tell the client whether the write took effect.'),
+    t('两种策略都已确认成功，重启后的副本也都读到了 paid。此时宕机，之前的确认都能兑现。','Both clients received an ACK and both replicas returned paid after restart. At this point the acknowledged write was readable in both runs.')
+  ];
+  set('takeaway',takeaways[gate-1]);
+  $('takeaway').className=['risk','ambiguous',''][gate-1];
+  title('traceTitle','log',t('查看本组的逐步记录','Inspect both event logs'));
+  const eventText={
+    put:t('发起写入','Client issued PUT'),
+    localSaved:t('主节点日志已刷盘','Primary fsync completed'),
+    ack:t('客户端收到成功确认','Client received ACK'),
+    sent:t('向副本转发写入','Write forwarded to replica'),
+    replicaSaved:t('副本日志已刷盘','Replica fsync completed'),
+    forwarded:t('向主节点转交回执','Receipt forwarded to primary'),
+    complete:t('本次复制流程完成','Replication completed'),
+    killed:t('确认主进程已被强制停止','Primary exit observed'),
+    live:t('从运行中的副本读取','Live replica GET'),
+    reopened:t('重启副本并重新读取','GET after replica restart')
+  };
+  html('traces',runs.map(x=>'<section><h3>'+keyLabel(x.policy)+'</h3>'+x.trace.map(e=>{
+    const v=e.event==='live'?x.live:e.event==='reopened'?x.recovered:null;
+    return '<div class="event"><time>'+e.ms.toFixed(3)+' ms</time><span class="'+(e.event==='killed'?'warn':e.event==='ack'?'ok':'')+'">'+eventText[e.event]+(v?' → <code>'+(v.value??'∅')+'</code>':'')+'</span></div>';
+  }).join('')+'</section>').join(''));
+  set('traceNote',t('时间为客户端所在的实验进程观察到的相对时间。最后一行包含启动新副本进程和重放日志的时间。','Times are relative to the request as observed by the driver. The final read includes starting a new replica process and replaying its log.'));
+}
+function timing(){
+  title('timing','clock',t('正常写入的确认延迟','ACK latency without a crash'));
+  set('sampleInfo',t('每种策略各测 '+data.config.count+' 次，从发起写入计时到客户端收到确认。',data.config.count+' writes per policy, timed from PUT to client ACK.'));
+  set('delayTitle',t('转发延迟','Send delay'));
+  group('delays',$('delayTitle').textContent,data.config.delays.map(d=>[d,d+' ms']),delay,v=>{delay=v;timing()});
+  group('percentiles',t('延迟分位数','Latency percentile'),[['p50','P50'],['p95','P95'],['p99','P99']],metric,v=>{metric=v;timing()});
+  const rows=data.latency.filter(r=>r.delayMs===delay);
+  const diff=rows.find(r=>r.policy==='both')[metric] - rows.find(r=>r.policy==='local')[metric];
+  const scale=Math.max(...rows.map(r=>r[metric]),.0001);
+  html('plot',rows.map(r=>'<div class="barline '+r.policy+'">'+keyLabel(r.policy)+'<div class="track"><div class="bar" style="width:'+100*r[metric]/scale+'%"></div></div><div class="reading">'+r[metric].toFixed(2)+' <span>ms</span></div></div>').join(''));
+  html('extra',(diff>=0?'+':'−')+Math.abs(diff).toFixed(2)+' <span>ms</span>');
+  const pct=metric.toUpperCase();
+  set('deltaNote',t('等待副本与本地确认的 '+pct+' 差值','Replica ACK minus local ACK at '+pct));
+}
+function draw(){
+  document.documentElement.lang=en?'en':'zh-CN';
+  document.title=t('AckLab · 写入确认实验','AckLab · Replicated writes');
+  set('brand',t('复制存储实验','Replicated storage lab'));
+  title('lang','globe',t('English','中文'));
+  title('download','down',t('导出数据','Export JSON'));
+  set('title',t('主节点宕机后，刚写的数据还在吗？','Can you read a write after the primary fails?'));
+  set('stamp',t('本机实测 · '+data.trials.length+' 次故障',data.trials.length+' local crash tests'));
+  set('intro',t('用同一笔订单对比两种确认策略。切换宕机时点，看客户端收到的答复与副本保留的值是否一致。','Follow one order through two write policies. Change the crash point to compare the client’s ACK with the value on the restarted replica.'));
+  replay();timing();
+  title('methodsTitle','info',t('实验方法与适用范围','Method and limitations'));
+  const items=[
+    [t('运行环境','Setup'),t('主节点与副本是同一台电脑上的两个 Node.js 进程，各自写独立的日志，每次追加后调用 fsync。实验进程既是客户端，也负责通过 IPC 转发消息。订单数据为合成示例。','Two Node.js processes on one machine each append to a separate log and call fsync on every write. The driver acts as client and relays IPC messages. All order data is synthetic.')],
+    [t('故障注入','Failure model'),t('在预定步骤暂停转发或回执，强制终止主进程。先向副本读取，再重启副本并从日志恢复，重新读取比对。每种组合演示一次，切换选项回放已记录的结果。','The driver pauses the write or its receipt at a chosen boundary and forcibly terminates the primary. It reads the live replica, restarts it, then reads again after log replay. Controls replay one recorded trial per combination.')],
+    [t('计时方法','Timing'),t('每种延迟下按相反顺序各跑一轮，每轮每种策略先预热 '+data.config.warmup+' 次。每次写入 64 字节的值，等复制完成再发下一条。转发延迟是发送前设定的定时器时长，实际等待受系统调度影响。','Two blocks run in reverse policy order, with '+data.config.warmup+' warmups per policy per block. Each write uses a 64-byte value. The next request waits for replication to finish. Send delay is a timer setting, subject to scheduler jitter.')],
+    [t('如何读图','Reading the chart'),t('P50 是中位延迟。P95 和 P99 表示至少 95% 和 99% 的请求在相应时间内完成确认。分位数按最近秩法计算，差值在四舍五入前计算。横条从零开始，以当前组较大值为满刻度。','P50 is the median. P95 and P99 are the thresholds by which at least 95% and 99% of writes were acknowledged. Percentiles use nearest rank. Subtraction precedes rounding. Bars start at zero and scale to the larger value in the selected group.')],
+    [t('结论边界','Scope'),t('副本暂时读不到新值，不代表主节点磁盘上的值永久丢失。实验没有模拟整机断电、网络分区、自动选主或并发写入，也不能用这 12 次定点故障估算生产环境的丢失概率。','A missing value on the replica does not prove permanent loss from the primary’s disk. The experiment excludes power loss, partitions, leader election and concurrent writes. These targeted faults do not measure a production failure rate.')]
+  ];
+  html('methods',items.map(([name,body])=>'<p><strong>'+name+'</strong>　'+body+'</p>').join(''));
+  set('foot',t('离线回放 · 导出文件包含消息时序、节点日志与全部延迟样本。','Offline replay · JSON includes traces, logs and raw latency samples.'));
+  set('runInfo',new Date(data.finished).toLocaleString(en?'en-US':'zh-CN')+' · Node '+data.system.runtime+' · '+data.system.platform+' '+data.system.arch);
+}
+$('lang').onclick=()=>{en=!en;draw()};
+$('download').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='acklab.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+draw();
+</script>
+</body>
+</html>
